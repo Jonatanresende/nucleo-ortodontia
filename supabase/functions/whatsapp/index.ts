@@ -1427,10 +1427,8 @@ interface Pessoa {
  * Desativar alguém corta o acesso NA HORA por causa desta leitura: o crachá
  * (JWT) de uma sessão aberta vale até uma hora, e o Auth não o recolhe.
  *
- * ⚠️ Sem a 0038 a coluna `funcao` não existe, e a consulta volta 400 com o
- * código 42703. Aí vale a regra da v1 — todo mundo administrador —, para a
- * ordem "função publicada antes da migração" não trancar a empresa inteira
- * fora das telas. Qualquer OUTRO erro tranca: na dúvida, ninguém passa.
+ * Sem a 0038, a consulta falha. O acesso é negado até aplicar a migração;
+ * ausência de dados de autorização nunca concede privilégios.
  */
 async function quemPediu(req: Request): Promise<Pessoa | null> {
   const sessao = await usuarioDaSessao(req)
@@ -1442,7 +1440,6 @@ async function quemPediu(req: Request): Promise<Pessoa | null> {
     const u = linhas[0]
     return u?.ativo ? { id: u.id, funcao: u.funcao, nome: u.nome } : null
   } catch (e) {
-    if (/42703/.test(String(e))) return { id: sessao.id, funcao: 'administrador', nome: '' }
     console.error('quem pediu:', e)
     return null
   }

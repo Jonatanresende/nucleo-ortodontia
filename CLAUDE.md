@@ -813,6 +813,9 @@ Cada usuário tem uma **função**, `administrador` ou `atendente`
    [`whatsapp/index.ts`](supabase/functions/whatsapp/index.ts). Ela escreve com
    a `service_role`, que passa por cima do RLS: lá dentro, quem confere a
    função é o código. Toda rota da tela começa por uma das duas.
+   Se a leitura de `usuarios` falhar — inclusive por falta das colunas da
+   migração `0038` — o acesso é negado; erro de schema nunca vira permissão de
+   administrador.
 3. **A tela** — `useEhAdmin()`, de [`permissoes.ts`](src/lib/permissoes.ts), e
    o [`RotaDeAdministrador`](src/components/RotaDeAdministrador.tsx). Só para
    não oferecer o que o servidor vai recusar. **Esconder um botão não protege
