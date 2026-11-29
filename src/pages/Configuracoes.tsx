@@ -127,6 +127,12 @@ const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
   { key: 'clinica', label: 'Empresa', icon: MapPin },
 ]
 
+function ErrorMsg({ msg }: { msg: string }) {
+  return msg ? (
+    <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, color: '#DC2626', marginTop: 8 }}>{msg}</div>
+  ) : null
+}
+
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   // No celular o cartão devolve largura ao conteúdo: 26px de cada lado, somados
   // à margem da página, deixavam o campo do nome com metade da tela.
@@ -375,10 +381,6 @@ function TabPerfil({ userId }: { userId: string }) {
   ]
   const senhasConferem = confirmPassword.length > 0 && newPassword === confirmPassword
   const podeSalvarSenha = itensSenha.every((i) => i.ok) && senhasConferem
-
-  const ErrorMsg = ({ msg }: { msg: string }) => msg ? (
-    <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, color: '#DC2626', marginTop: 8 }}>{msg}</div>
-  ) : null
 
   return (
     <>

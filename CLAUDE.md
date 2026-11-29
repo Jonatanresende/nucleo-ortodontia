@@ -2389,16 +2389,14 @@ Ao mudar o banco, **prefira verificar contra o banco real** (consultas da seçã
 
 Problemas reais que já existiam e ainda não foram tratados. Não são regressões.
 
-### ESLint acusa 7 erros
+### ESLint acusa 2 erros
 
-- **4x — `ErrorMsg` declarado dentro do render** em
-  [`Configuracoes.tsx`](src/pages/Configuracoes.tsx), linhas **388, 427, 464 e
-  540**. Não é só estilo:
-  componentes criados durante o render são recriados a cada renderização e
-  **perdem o estado**. É um bug esperando acontecer. A correção é mover a
-  declaração para fora do componente.
-- **2x — uso de `any`** em `CRM.tsx` e `Configuracoes.tsx`, além de uma
-  variável não utilizada (`_e` em `CRM.tsx`).
+O `ErrorMsg` de [`Configuracoes.tsx`](src/pages/Configuracoes.tsx) foi movido
+para fora do render. Antes, seus quatro usos geravam quatro erros porque o
+componente era recriado a cada renderização e podia perder o estado.
+
+Restam **2 erros em `CRM.tsx`**: um uso de `any` e a variável não utilizada
+`_e`.
 
 > **Eram 9.** Os dois `any` do `Dashboard.tsx` eram o tooltip da recharts, e
 > saíram junto com a reescrita da `0024` — viraram a interface `DadosTooltip`,
