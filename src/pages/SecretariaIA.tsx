@@ -265,6 +265,7 @@ export default function SecretariaIA() {
   }
 
   async function iniciarEdicaoPrompt() {
+    if (!cfg) return
     setErro('')
     let base = cfg.prompt ?? prompt
     if (!cfg.prompt && base === null) {
