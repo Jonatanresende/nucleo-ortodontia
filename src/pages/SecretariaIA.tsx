@@ -146,6 +146,13 @@ export default function SecretariaIA() {
   const [modoTeste, setModoTeste] = useState(true)
   const [numeros, setNumeros] = useState<string[]>([])
   const [prompt, setPrompt] = useState<string | null>(null)
+  const [editandoPrompt, setEditandoPrompt] = useState(false)
+  const [rascunhoPrompt, setRascunhoPrompt] = useState('')
+  const [salvandoPrompt, setSalvandoPrompt] = useState(false)
+  const [historicoPrompt, setHistoricoPrompt] = useState<Array<{
+    id: string; prompt: string | null; autor_id: string | null; autor_nome: string; criado_em: string
+  }>>([])
+  const [historicoAberto, setHistoricoAberto] = useState(false)
 
   // Só para o card de cima saber se ela tem por onde falar. Os números em si
   // — conectar, apontar, a atendente em cada um — moram na página WhatsApp.
@@ -244,6 +251,80 @@ export default function SecretariaIA() {
       setErro('Não consegui carregar o prompt oficial. A função está publicada?')
     }
     setBuscandoOficial(false)
+  }
+
+  async function chamadaPrompt(caminho: string, metodo = 'GET', corpo?: unknown) {
+    const { data: sessao } = await supabase.auth.getSession()
+    const token = sessao.session?.access_token
+    const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/whatsapp/${caminho}`, {
+      method: metodo,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+    })
+    return await r.json()
+  }
+
+  async function iniciarEdicaoPrompt() {
+    setErro('')
+    let base = cfg.prompt ?? prompt
+    if (!cfg.prompt && base === null) {
+      try {
+        const dados = await chamadaPrompt('prompt-oficial')
+        if (dados.ok) { base = dados.prompt; setPrompt(dados.prompt) }
+      } catch { setErro('Não consegui carregar o prompt oficial. A função está publicada?') }
+    }
+    if (base === null || base === undefined) return
+    setRascunhoPrompt(base)
+    setEditandoPrompt(true)
+    setPromptAberto(true)
+  }
+
+  async function salvarPrompt(novoPrompt: string | null) {
+    setSalvandoPrompt(true)
+    setErro('')
+    try {
+      const dados = await chamadaPrompt('prompt-editar', 'POST', { prompt: novoPrompt })
+      if (!dados.ok) {
+        const mensagens: Record<string, string> = {
+          prompt_tamanho_invalido: 'O prompt precisa ter entre 500 e 30.000 caracteres.',
+          prompt_secoes_invalidas: 'O prompt precisa manter as nove seções obrigatórias na ordem definida.',
+          prompt_ordem_final_invalida: 'As seções de data e ficha precisam permanecer no final do prompt.',
+          prompt_marcadores_ausentes: 'O prompt não pode remover os marcadores que o sistema preenche.',
+          prompt_ferramentas_incompletas: 'O prompt precisa manter as nove ferramentas do agente.',
+          prompt_regras_obrigatorias_ausentes: 'O prompt removeu frases obrigatórias para o funcionamento do agente.',
+        }
+        setErro(mensagens[dados.motivo] ?? 'Não consegui salvar o prompt. Tente novamente.')
+        return
+      }
+      setCfg({ ...cfg!, prompt: novoPrompt })
+      if (novoPrompt !== null) setPrompt(novoPrompt)
+      else {
+        try {
+          const oficial = await chamadaPrompt('prompt-oficial')
+          if (oficial.ok) setPrompt(oficial.prompt)
+        } catch { setPrompt(null) }
+      }
+      setEditandoPrompt(false)
+      setHistoricoAberto(true)
+      const h = await chamadaPrompt('prompt-historico')
+      if (h.ok) setHistoricoPrompt(h.historico)
+      setSalvo(true)
+      setTimeout(() => setSalvo(false), 2000)
+    } catch {
+      setErro('Não consegui salvar o prompt. Verifique a conexão e tente novamente.')
+    } finally {
+      setSalvandoPrompt(false)
+    }
+  }
+
+  async function carregarHistoricoPrompt() {
+    setHistoricoAberto((aberto) => !aberto)
+    if (historicoPrompt.length) return
+    try {
+      const dados = await chamadaPrompt('prompt-historico')
+      if (dados.ok) setHistoricoPrompt(dados.historico)
+      else setErro('Não consegui carregar o histórico de instruções.')
+    } catch { setErro('Não consegui carregar o histórico de instruções.') }
   }
 
   function adicionarNumero() {
@@ -653,8 +734,7 @@ export default function SecretariaIA() {
 
         <div style={{ height: 1, background: '#EDF2F4', margin: '20px 0' }} />
 
-        {/* Instruções = o prompt. Nasce fechado: são umas duzentas linhas, e
-            aberto ele empurrava o resto da página para fora da tela. */}
+        {/* O prompt é editável, com validação e versões recuperáveis no banco. */}
         <div style={subtitulo}>Instruções do agente</div>
         <p style={{ ...legenda, marginBottom: 10 }}>
           Definem como o agente deve atender, o que pode responder e quais regras seguir.
@@ -682,8 +762,47 @@ export default function SecretariaIA() {
           {promptAberto ? 'Ocultar instruções' : 'Visualizar instruções'}
         </button>
 
+        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginTop: 12 }}>
+          {!editandoPrompt ? (
+            <button type="button" onClick={() => { void iniciarEdicaoPrompt() }} style={botao(MARCA)}>
+              Editar instruções
+            </button>
+          ) : <>
+            <button type="button" disabled={salvandoPrompt} onClick={() => { void salvarPrompt(rascunhoPrompt) }} style={botao(MARCA)}>
+              <Save size={14} /> {salvandoPrompt ? 'Salvando...' : 'Salvar prompt'}
+            </button>
+            <button type="button" disabled={salvandoPrompt} onClick={() => { setEditandoPrompt(false); setErro('') }} style={{ ...botao('#71838B'), background: '#71838B' }}>
+              Cancelar
+            </button>
+          </>}
+          {!usandoOficial && !editandoPrompt && (
+            <button type="button" onClick={() => {
+              if (window.confirm('Restaurar o prompt oficial? O texto personalizado deixará de ser usado.')) void salvarPrompt(null)
+            }} style={{ ...botao('#71838B'), background: '#71838B' }}>
+              Restaurar prompt oficial
+            </button>
+          )}
+          <button type="button" onClick={() => { void carregarHistoricoPrompt() }} style={{
+            padding: '8px 12px', borderRadius: 9, border: '1px solid #DCE6EA',
+            background: '#fff', color: '#425761', cursor: 'pointer', fontFamily: FONTE,
+          }}>
+            {historicoAberto ? 'Ocultar histórico' : 'Ver histórico'}
+          </button>
+        </div>
+
         {promptAberto && (
-          <div style={{
+          editandoPrompt ? <textarea
+            value={rascunhoPrompt}
+            onChange={(e) => setRascunhoPrompt(e.target.value)}
+            aria-label="Instruções do agente"
+            spellCheck={false}
+            style={{
+              width: '100%', minHeight: 440, boxSizing: 'border-box', marginTop: 12,
+              padding: '14px 16px', borderRadius: 9, border: '1px solid #87A9BC',
+              background: '#F7FAFB', fontSize: 12.5, fontFamily: MONO,
+              color: '#16232B', lineHeight: 1.65, resize: 'vertical',
+            }}
+          /> : <div style={{
             marginTop: 12, padding: '14px 16px', borderRadius: 9,
             border: '1px solid #DCE6EA', background: '#F7FAFB',
             fontSize: 12.5, fontFamily: MONO, color: '#16232B',
@@ -696,13 +815,27 @@ export default function SecretariaIA() {
           </div>
         )}
 
+        {historicoAberto && <div style={{ marginTop: 15, borderTop: '1px solid #EDF2F4', paddingTop: 12 }}>
+          <div style={subtitulo}>Versões salvas</div>
+          {historicoPrompt.length === 0
+            ? <p style={legenda}>Ainda não há versões salvas.</p>
+            : historicoPrompt.map((versao) => (
+              <div key={versao.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '8px 0', borderBottom: '1px solid #EDF2F4' }}>
+                <span style={{ fontSize: 12.5, color: '#425761', flex: 1 }}>
+                  {new Date(versao.criado_em).toLocaleString('pt-BR')} · {versao.autor_nome} · {versao.prompt === null ? 'Prompt oficial restaurado' : 'Prompt personalizado'}
+                </span>
+                {versao.prompt !== null && <button type="button" onClick={() => {
+                  if (window.confirm('Restaurar esta versão do prompt?')) void salvarPrompt(versao.prompt)
+                }} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #DCE6EA', background: '#fff', cursor: 'pointer', color: MARCA, fontFamily: FONTE }}>
+                  Restaurar versão
+                </button>}
+              </div>
+            ))}
+        </div>}
+
         <div style={{ marginTop: 14 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 700, color: '#16232B' }}>
-            Quer personalizar o atendimento?
-          </div>
           <p style={{ ...legenda, margin: '3px 0 0' }}>
-            As instruções podem ser alteradas no arquivo do agente utilizando sua ferramenta
-            de desenvolvimento com IA.
+            As alterações são validadas, passam a valer imediatamente e ficam disponíveis no histórico para restauração.
           </p>
         </div>
       </div>

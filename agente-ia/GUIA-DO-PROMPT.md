@@ -69,19 +69,17 @@ E peça também o que vem junto: **regenerar, publicar e atualizar a
 documentação**. É a regra 1 do [`CLAUDE.md`](../CLAUDE.md) — mudança sem
 documentação não está pronta.
 
-### A tela mostra o prompt; ela não edita
+### Edição pela tela e pelo arquivo
 
-A página **Atendente de IA** (menu do usuário) tem um bloco "Ver o prompt". Ele **só lê** — busca
-o texto que está publicado na Edge Function e diz qual dos dois está no ar.
+Um administrador pode personalizar o prompt pela página **Atendente de IA**.
+A gravação valida o contrato, entra em vigor imediatamente e cria uma versão
+com autor e data no histórico do banco; até 20 versões podem ser recuperadas.
+Restaurar o prompt oficial remove a personalização ativa, sem apagar as versões.
 
-Editar por ali existiu e foi removido em 01/09/2026, de propósito: o que se
-escrevia na tela gravava no banco e **não ia para o Git**. No dia em que alguém
-precisasse entender por que a Letícia mudou de comportamento, não haveria
-histórico nenhum — e o `prompt.md` continuaria descrevendo uma agente que não
-existe mais.
-
-O caminho é sempre o mesmo: mude o arquivo pela IA da IDE, `npm run
-agente:deploy`, e teste no WhatsApp com o modo teste ligado.
+Essa edição não altera `prompt.md` nem entra no Git. Para mudanças estruturais
+que alterem ferramentas, marcadores ou o contrato com o código, edite o arquivo
+pela IA da IDE, rode `npm run agente:deploy` e teste no WhatsApp com o modo
+teste ligado.
 
 ---
 

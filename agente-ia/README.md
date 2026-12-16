@@ -105,16 +105,17 @@ está no ar:
 |---|---|
 | [`prompt.md`](prompt.md) | O prompt **oficial**. Versionado no Git, com histórico de cada mudança |
 | Banco de dados | O que está **rodando agora** |
-| Aba **Atendente de IA** (menu do usuário → Administração) | **Mostra**, e só: qual dos dois está no ar, e o texto inteiro atrás de um "Ver o prompt" |
+| Aba **Atendente de IA** (menu do usuário → Administração) | Mostra, edita e restaura o prompt personalizado; mantém até 20 versões recuperáveis |
 
-**A tela não edita o prompt** — decisão de produto, desde 01/09/2026, e a mesma
-do nome da agente. O que ela editava criava uma versão **que não ia para o Git**:
-no dia em que alguém precisasse entender por que a Letícia mudou de
-comportamento, não haveria histórico nenhum, e o `prompt.md` continuaria
-descrevendo uma agente que não existe mais.
+Um administrador pode salvar uma versão personalizada no banco. Ela passa a
+valer imediatamente e não altera o arquivo versionado no Git. Cada alteração
+ou restauração guarda uma cópia com autor e data em `historico_prompt_agente`;
+as 20 versões mais recentes podem ser recuperadas pela tela. O prompt oficial
+continua em `prompt.md` e pode ser restaurado com confirmação.
 
-Toda mudança se faz no arquivo, pela IA da IDE — que lê este repositório antes
-de escrever. O [`GUIA-DO-PROMPT.md`](GUIA-DO-PROMPT.md) é o roteiro.
+O servidor e o banco validam tamanho, seções, marcadores, ferramentas e frases
+de contrato antes de salvar. Mudanças maiores no contrato continuam sendo feitas
+no arquivo pela IA da IDE e publicadas com `npm run agente:deploy`.
 
 ---
 

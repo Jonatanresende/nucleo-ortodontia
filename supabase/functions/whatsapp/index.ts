@@ -11,6 +11,8 @@
  *   GET  /whatsapp/numeros         os números da empresa, cada um com o seu estado (sessão;
  *                                  sem servidor, instância e 4 finais para quem não é admin)
  *   GET  /whatsapp/prompt-oficial  o prompt publicado, para a tela comparar (admin)
+ *   GET  /whatsapp/prompt-historico versões anteriores do prompt (admin)
+ *   POST /whatsapp/prompt-editar  valida e salva ou restaura o prompt (admin)
  *   GET  /whatsapp/chaves-ia       de cada fornecedor de IA: tem chave? de onde? 4 finais (admin)
  *   POST /whatsapp/chaves-ia/salvar    testa no fornecedor e guarda no Vault (admin)
  *   POST /whatsapp/chaves-ia/remover   tira do Vault; a secret, se houver, volta a valer (admin)
@@ -172,6 +174,8 @@ Deno.serve(async (req) => {
     if (req.method === 'POST' && rota === '/follow-up') return await rotaFollowUp(req)
     if (req.method === 'POST' && rota === '/enviar') return await rotaEnviar(req)
     if (req.method === 'GET' && rota === '/prompt-oficial') return await rotaPromptOficial(req)
+    if (req.method === 'GET' && rota === '/prompt-historico') return await rotaHistoricoPrompt(req)
+    if (req.method === 'POST' && rota === '/prompt-editar') return await rotaEditarPrompt(req)
     if (req.method === 'GET' && rota === '/foto') return await rotaFoto(req)
     if (req.method === 'GET' && rota === '/chaves-ia') return await rotaChavesIA(req)
     if (req.method === 'POST' && rota === '/chaves-ia/salvar') return await rotaSalvarChaveIA(req)
@@ -800,6 +804,42 @@ async function rotaPromptOficial(req: Request): Promise<Response> {
   const usuario = await exigirAdmin(req)
   if (usuario instanceof Response) return usuario
   return json({ ok: true, prompt: PROMPT_OFICIAL })
+}
+
+async function rotaHistoricoPrompt(req: Request): Promise<Response> {
+  const usuario = await exigirAdmin(req)
+  if (usuario instanceof Response) return usuario
+  const [historico, usuarios] = await Promise.all([
+    selecionar<{ id: string; prompt: string | null; autor_id: string | null; criado_em: string }>(
+      'historico_prompt_agente?select=id,prompt,autor_id,criado_em&order=criado_em.desc&limit=20',
+    ),
+    selecionar<{ id: string; nome: string }>('usuarios?select=id,nome'),
+  ])
+  const nomes = new Map(usuarios.map((u) => [u.id, u.nome]))
+  return json({ ok: true, historico: historico.map((v) => ({ ...v, autor_nome: v.autor_id ? nomes.get(v.autor_id) ?? 'Usuário removido' : 'Sistema' })) })
+}
+
+async function rotaEditarPrompt(req: Request): Promise<Response> {
+  const usuario = await exigirAdmin(req)
+  if (usuario instanceof Response) return usuario
+  const corpo = await req.json().catch(() => null)
+  if (!corpo || !(corpo.prompt === null || typeof corpo.prompt === 'string')) {
+    return json({ ok: false, motivo: 'prompt_invalido' }, 400)
+  }
+  try {
+    await rpc('salvar_prompt_agente', { p_prompt: corpo.prompt, p_autor: usuario.id })
+    return json({ ok: true })
+  } catch (e) {
+    const erro = String(e)
+    if (erro.includes('prompt_tamanho_invalido')) return json({ ok: false, motivo: 'prompt_tamanho_invalido' }, 400)
+    if (erro.includes('prompt_secoes_invalidas')) return json({ ok: false, motivo: 'prompt_secoes_invalidas' }, 400)
+    if (erro.includes('prompt_ordem_final_invalida')) return json({ ok: false, motivo: 'prompt_ordem_final_invalida' }, 400)
+    if (erro.includes('prompt_marcadores_ausentes')) return json({ ok: false, motivo: 'prompt_marcadores_ausentes' }, 400)
+    if (erro.includes('prompt_ferramentas_incompletas')) return json({ ok: false, motivo: 'prompt_ferramentas_incompletas' }, 400)
+    if (erro.includes('prompt_regras_obrigatorias_ausentes')) return json({ ok: false, motivo: 'prompt_regras_obrigatorias_ausentes' }, 400)
+    console.error('salvar prompt:', e)
+    return json({ ok: false, motivo: 'erro_interno' }, 500)
+  }
 }
 
 /**

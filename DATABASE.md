@@ -293,6 +293,10 @@ arquivos, nesta ordem** — cada um depende do anterior:
     ganha um teto na etapa 2: ela só sai nos dois dias seguintes ao prazo
     (com o padrão, entre 24 e 72 horas de silêncio). Ver
     [4.20](#420-agente_followups-migração-0030).
+43. `supabase/migrations/0043_prompt_editavel.sql` — histórico de versões do
+    prompt personalizado e função protegida que valida e salva alterações ou
+    restaura o prompt oficial. Só administradores podem ler o histórico; a
+    gravação passa pela Edge Function autenticada.
 
 A ordem importa: cada arquivo depende do anterior. Rodar fora de ordem falha.
 
@@ -1526,6 +1530,7 @@ resumo, para quem estiver lendo o schema de cima a baixo.
 |---|---|
 | `mensagens_whatsapp` | Cada mensagem trocada. É a memória do agente **e** a fonte da tela Conversas — a mesma, de propósito |
 | `configuracoes_agente` | Uma linha: modelo, prompt em uso, liga/desliga e modo teste (e o provedor de WhatsApp, que só mandou até a `0031`) |
+| `historico_prompt_agente` | Versões do prompt, autor e data; leitura só do administrador |
 | `agente_deve_responder(text)` | A regra do modo teste, num lugar só |
 | `mensagens_whatsapp_atualiza_lead` | Trigger que mantém `ultima_mensagem` — **só conta mensagem do contato** |
 | Bucket `midias-whatsapp` | **Privado**, diferente de `avatars` e `logos` (seção 7) |
@@ -2752,7 +2757,8 @@ Esta é a lista fechada. Nada fora dela é acessado pela função `whatsapp`.
 | `servicos_clinica` | tabela (4.6) | **só lê** | A `descricao_longa` de **um** serviço, pela ferramenta `detalhes_do_servico` — nunca a tabela inteira |
 | `agenda_quem_faz()` | função (4.11) | **só lê** | Quem faz um serviço, quando ela pede horário com um profissional específico — para recusar dizendo quem faz |
 | `whatsapp_numeros` | tabela (4.21) | **lê e grava** | A ponte e o token de cada número: por qual número a mensagem entrou e por qual a resposta sai. Grava o número conectado que lê da ponte, o cadastro feito pela página WhatsApp (rotas `/numeros/*`) e, uma vez, o número da v1 |
-| `configuracoes_agente` | tabela (4.17) | **só lê** | Modelo, prompt em vigor, e o `agente_deve_responder()` que decide se aquele número é atendido. A exceção é `whatsapp_importado_em`, gravada uma vez, na importação da v1 |
+| `configuracoes_agente` | tabela (4.17) | **lê e grava** | Modelo e prompt em vigor. O prompt personalizado é alterado por administrador através da rota autenticada; os demais ajustes seguem as políticas administrativas. A exceção é `whatsapp_importado_em`, gravada uma vez, na importação da v1 |
+| `historico_prompt_agente` | tabela (migração `0043`) | **lê** | Versões do prompt, com autor e data, acessíveis só ao administrador; escrita feita pela função SQL chamada pela Edge Function |
 | `configuracoes_clinica` | tabela (4.4) | **só lê** | Só o `fuso_horario`, sem o qual toda data sai errada |
 
 **Fora do alcance dela:** `profissionais`, `profissional_horarios`,
